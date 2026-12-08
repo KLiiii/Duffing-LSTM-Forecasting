@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "data": {
+    "seed": 5310,
+    "n_trajectories": 120,
+    "split_sizes": {"train": 72, "validation": 24, "test": 24},
+    "initial_position_range": [-1.5, 1.5],
+    "initial_velocity_range": [-1.0, 1.0],
+    "time_start": 0.0,
+    "duration": 40.0,
+    "dt": 0.1,
+    "duffing": {"delta": 0.2, "alpha": 1.0, "beta": 1.0, "gamma": 0.3, "omega": 1.2},
+    "solver": {"method": "DOP853", "rtol": 1e-9, "atol": 1e-11},
+    "solver_check": {"n_validation_trajectories": 3, "rtol": 1e-11, "atol": 1e-13},
+    "normalization": "training_position_mean_and_std"
+  },
+  "inputs": {
+    "history_length": 20,
+    "observed_variable": "position",
+    "forcing_features": ["sin_phase", "cos_phase"],
+    "phase_reference": "last_position_time_in_window",
+    "window_stride": 2,
+    "common_target_length": 10
+  },
+  "models": {
+    "mlp": {"hidden_sizes": [32, 32], "activation": "tanh"},
+    "lstm": {"hidden_size": 32, "reset_state_each_window": true},
+    "output": "next_standardized_position",
+    "phase_integration": "concatenate_phase_before_output_head"
+  },
+  "baselines": {
+    "persistence": true,
+    "ridge": {
+      "alphas": [1e-6, 1e-4, 1e-2, 1.0, 100.0],
+      "fit_intercept": true,
+      "regularize_intercept": false,
+      "loss_normalization": "mean_squared_error_plus_alpha_times_squared_weights",
+      "selection_metric": "validation_rollout_nrmse_100"
+    }
+  },
+  "experiments": [
+    {"model": "mlp", "training_horizon": 1},
+    {"model": "mlp", "training_horizon": 10},
+    {"model": "lstm", "training_horizon": 1},
+    {"model": "lstm", "training_horizon": 5},
+    {"model": "lstm", "training_horizon": 10}
+  ],
+  "training": {
+    "seeds": [0, 1, 2],
+    "optimizer": "adam",
+    "learning_rate": 0.001,
+    "batch_size": 128,
+    "updates": 10000,
+    "sampling": "uniform_windows_with_replacement",
+    "gradient_clip_global_norm": 1.0,
+    "loss": "mean_squared_error_over_batch_and_rollout_steps",
+    "recursive_feedback": true,
+    "differentiate_through_rollout": true,
+    "validate_every": 500,
+    "checkpoint_metric": "validation_rollout_nrmse_100",
+    "checkpoint_mode": "min",
+    "early_stopping": false,
+    "nonfinite_policy": "record_failure_without_omitting_run",
+    "timing": "record_compilation_and_training_seconds_separately"
+  },
+  "evaluation": {
+    "forecast_origin": "after_first_history_window",
+    "rollout_horizons": [10, 50, 100, 200],
+    "max_rollout_steps": 200,
+    "one_step_protocol": "true_histories_over_same_200_target_times",
+    "rollout_metric": "cumulative_rmse_divided_by_training_position_std",
+    "validation_selection_horizon": 100,
+    "seed_summary": {"center": "mean", "spread": "sample_std", "ddof": 1},
+    "representative_test_indices": [0, 1, 2],
+    "failure_analysis": "rank_trajectories_by_seed_mean_200_step_mse",
+    "save_predictions": true,
+    "save_per_trajectory_metrics": true
+  },
+  "paths": {
+    "data_dir": "data",
+    "checkpoint_dir": "checkpoints",
+    "results_dir": "results",
+    "run_records_dir": "results/runs",
+    "figures_dir": "figures"
+  }
+}
